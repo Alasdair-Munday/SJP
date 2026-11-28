@@ -42,6 +42,43 @@
   to = "/admin/index.html"
   status = 200
 
+
+[[redirects]]
+  from = "/news/youth-mission-and-evangelism-2027-01-09"
+  to = "/events/mission-and-evangelism-youth"
+  status = 301
+  force = true
+
+[[redirects]]
+  from = "/news/youth-mission-and-evangelism-2027-02-20"
+  to = "/events/mission-and-evangelism-youth"
+  status = 301
+  force = true
+
+[[redirects]]
+  from = "/news/youth-mission-and-evangelism-2027-03-28"
+  to = "/events/mission-and-evangelism-youth"
+  status = 301
+  force = true
+
+[[redirects]]
+  from = "/news/youth-mission-and-evangelism-2027-04-24"
+  to = "/events/mission-and-evangelism-youth"
+  status = 301
+  force = true
+
+[[redirects]]
+  from = "/news/youth-mission-and-evangelism-2027-06-19"
+  to = "/events/mission-and-evangelism-youth"
+  status = 301
+  force = true
+
+[[redirects]]
+  from = "/news/youth-mission-and-evangelism-2027-07-13"
+  to = "/events/mission-and-evangelism-youth"
+  status = 301
+  force = true
+
 [context.production.environment]
   PUBLIC_SITE_THEME = "current"
 
