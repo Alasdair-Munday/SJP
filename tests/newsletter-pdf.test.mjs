@@ -111,7 +111,7 @@ try {
     const original = PDFPage.prototype.drawText, drawn = [];
     PDFPage.prototype.drawText = function (value, options) { drawn.push({ page: this, value, ...options }); return original.call(this, value, options); };
     try {
-      for (const count of [9, 12, 15, 18]) {
+      for (const count of [7, 8, 9, 12, 15, 18, 19, 20]) {
         drawn.length = 0;
         const posts = Array.from({ length: count }, (_, i) => ({
           title: `Story ${i + 1}`, summary: 'A community story with more details. '.repeat(20),
@@ -126,6 +126,8 @@ try {
         const front = drawn.find(item => item.value === 'THIS SUNDAY').page;
         const giving = drawn.find(item => item.value === 'Will You Partner With Us?').page;
         assert.equal(new Set([front, giving, ...titles.map(item => item.page)]).size, logicalPages);
+        const backStories = titles.filter(item => item.page === giving);
+        assert.equal(backStories.length, Math.max(0, count - 3 * (logicalPages - 2)), 'Back cover holds stories only when every interior page has three');
         if (count === 9) assert.ok(titles.some(item => item.size > 12), 'Spare pages should allow larger typography');
         assert.ok(drawn.filter(item => item.size >= 9).every(item => item.y >= 38));
         const links = doc.getPages().flatMap(page => (page.node.lookupMaybe(PDFName.of('Annots'), PDFArray)?.asArray() ?? []).map(ref => doc.context.lookup(ref, PDFDict).lookup(PDFName.of('A'), PDFDict).lookup(PDFName.of('URI'), PDFString).decodeText()));
