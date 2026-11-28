@@ -362,7 +362,9 @@ async function renderLayout(newsletter: NewsletterData, edition: NewsletterPdfEd
     const totalPages = Math.ceil(compactPages / 4) * 4;
     const interiorPages = totalPages - pdf.getPageCount() - 1;
     const occupied = Math.min(interiorPages, count);
-    const backCount = Math.min(2, Math.max(0, count - occupied));
+    // Keep the back cover exclusively for giving until every interior page
+    // needs all three standard-size story rows.
+    const backCount = Math.max(0, count - 3 * interiorPages);
     const interiorCount = count - backCount;
     for (let p = 0; p < occupied; p++) {
       const onPage = Math.ceil((interiorCount - index) / (occupied - p));
