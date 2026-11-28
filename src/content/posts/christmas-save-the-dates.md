@@ -10,7 +10,7 @@ summary: >-
 category: event
 publishDate: 2026-10-05
 displayOnNewsletter: true
-newsletterDisplayUntil: 2026-12-26
+newsletterDisplayUntil: 2026-11-28
 location: St John's Park, Bernard Street, Sheffield, S2 5PU
 ctaLabel: Contact Us
 ctaHref: /contact
