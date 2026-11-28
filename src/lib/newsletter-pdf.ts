@@ -255,11 +255,14 @@ async function renderLayout(newsletter: NewsletterData, edition: NewsletterPdfEd
   // Articles use a single full-width column. Each post is one horizontal row,
   // stacked from the top in reading order in both digital and booklet editions.
   fullRowMode = true;
-  let cardHeight = (height - 70 - bottom) / 3;
+  const standardCardHeight = (height - 70 - bottom) / 3;
+  let cardHeight = standardCardHeight;
   async function drawPost(index: number, cardX = margin, cardWidth = fullWidth) {
     const post = newsletter.posts[index];
-    const cardTop = y, photoSize = photos[index + 1] ? (portrait ? 65 : 100) : 0, photoGap = portrait ? 8 : 12;
-    const qrSize = digital ? 64 : (portrait ? 44 : 52), labelGap = 4;
+    const expanded = !portrait && !digital && cardHeight > standardCardHeight + 1;
+    const scale = expanded ? Math.min(1.3, Math.sqrt(cardHeight / standardCardHeight)) : 1;
+    const cardTop = y, photoSize = photos[index + 1] ? (portrait ? 65 : expanded ? Math.min(190, Math.floor(cardHeight * .54)) : 100) : 0, photoGap = portrait ? 8 : 12;
+    const qrSize = digital ? 64 : (portrait ? 44 : expanded ? 64 : 52), labelGap = 4;
     const captionRows = rows(digital ? 'Tap or scan for the full story' : 'Scan for the full story', qrSize, body, 8, 10, digital ? panelText : muted);
     const captionHeight = captionRows.reduce((sum, row) => sum + row.leading, 0);
     const qrHeight = qrSize + labelGap + captionHeight;
@@ -296,10 +299,10 @@ async function renderLayout(newsletter: NewsletterData, edition: NewsletterPdfEd
         cursor -= leading;
       }
     };
-    drawWrapped(post.title.toUpperCase(), headline, 12, 16, panelHeading);
+    drawWrapped(post.title.toUpperCase(), headline, 12 * scale, 16 * scale, panelHeading);
     cursor -= 3;
-    if (post.eventDetails) { drawWrapped(post.eventDetails, bold, 9, 12, panelText); cursor -= 3; }
-    drawWrapped(post.summary, body, 10, 13.5, panelText);
+    if (post.eventDetails) { drawWrapped(post.eventDetails, bold, 9 * scale, 12 * scale, panelText); cursor -= 3; }
+    drawWrapped(post.summary, body, 10 * scale, 13.5 * scale, panelText);
     const qr = await pdf.embedPng(await QRCode.toDataURL(post.url, { errorCorrectionLevel: 'M', margin: 4, width: 384, color: { dark: digital ? '#1b8257' : '#000000', light: '#ffffff' } }));
     page.drawImage(qr, { x: qrX, y: qrY, width: qrSize, height: qrSize });
     let captionY = contentFloor + captionHeight;
@@ -350,15 +353,39 @@ async function renderLayout(newsletter: NewsletterData, edition: NewsletterPdfEd
       cardHeight = Math.min(220, (height - 70 - bottom - 160) / remainingRows);
       await drawPortraitRows(newsletter.posts.length);
     }
+  } else if (!digital) {
+    // Round the compact layout up to a whole number of folded sheets, then
+    // distribute stories over those pages rather than padding with empty leaves.
+    const count = newsletter.posts.length;
+    const compactInterior = Math.max(0, Math.ceil((count - 2) / 3));
+    const compactPages = pdf.getPageCount() + compactInterior + 1;
+    const totalPages = Math.ceil(compactPages / 4) * 4;
+    const interiorPages = totalPages - pdf.getPageCount() - 1;
+    const occupied = Math.min(interiorPages, count);
+    // Keep the back cover exclusively for giving until every interior page
+    // needs all three standard-size story rows.
+    const backCount = Math.max(0, count - 3 * interiorPages);
+    const interiorCount = count - backCount;
+    for (let p = 0; p < occupied; p++) {
+      const onPage = Math.ceil((interiorCount - index) / (occupied - p));
+      newPage();
+      cardHeight = (y - bottom) / onPage;
+      for (let i = 0; i < onPage; i++) await drawPost(index++);
+    }
+    // Only a deliberately sparse booklet (fewer stories than interior pages)
+    // needs unavoidable blank leaves; never duplicate or invent content.
+    for (let p = occupied; p < interiorPages; p++) blankPage();
+    newPage();
+    if (backCount) {
+      const givingHeight = 43 + Math.max(68, rows(givingCopy, fullWidth - 84, body, 9, 12, ink).reduce((sum, row) => sum + row.leading, 0));
+      cardHeight = (y - bottom - givingHeight - 10) / backCount;
+      while (index < count) await drawPost(index++);
+    }
   } else {
     // Leave one or two stories for the back cover alongside giving.
     while (newsletter.posts.length - index > 2) {
       newPage();
       for (let count = 0; count < 3; count++) await drawPost(index++);
-    }
-    if (!digital) {
-      const blanks = (4 - ((pdf.getPageCount() + 1) % 4)) % 4;
-      for (let count = 0; count < blanks; count++) blankPage();
     }
     newPage();
     while (index < newsletter.posts.length) await drawPost(index++);

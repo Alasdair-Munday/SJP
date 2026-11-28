@@ -118,5 +118,7 @@ export function isRelevantForWeek(post: PostEntry, issueDate: Date) {
 }
 
 export async function getNewsletterPostsForWeek(targetDate: Date = new Date()) {
-  return (await getAllPosts()).filter((post) => isRelevantForWeek(post, targetDate));
+  // Keep the existing date ordering within each group, but put news before events.
+  const posts = (await getAllPosts()).filter((post) => isRelevantForWeek(post, targetDate));
+  return [...posts.filter((post) => !isEventPost(post)), ...posts.filter(isEventPost)];
 }
