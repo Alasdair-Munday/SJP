@@ -9,7 +9,7 @@ summary: >-
   Save the dates in your diaries and calendars, we would love to see you there. 
 category: event
 publishDate: 2026-10-05
-displayOnNewsletter: true
+displayOnNewsletter: false
 newsletterDisplayUntil: 2026-11-28
 location: St John's Park, Bernard Street, Sheffield, S2 5PU
 ctaLabel: Contact Us
