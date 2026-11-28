@@ -44,7 +44,7 @@ Praying for those in our parish who are struggling to afford food, St John's foo
 
 **Led by Lucy Uren**
 
-Some guided reflections on Scott Erickson's Honest Advent art exhibition that we are displaying throughout advent. These peices
+Some guided reflections on Scott Erickson's Honest Advent art exhibition that we are displaying throughout advent.
 
 ### 7:30–8pm | Sung Worship
 
