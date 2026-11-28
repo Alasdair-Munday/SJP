@@ -107,6 +107,33 @@ try {
     assert.equal(Math.round(booklet.getPage(0).getWidth()), 842);
     assert.equal(Math.round(booklet.getPage(0).getHeight()), 595);
   });
+  await test('booklet expands stories instead of inserting blank pages on a second sheet', async () => {
+    const original = PDFPage.prototype.drawText, drawn = [];
+    PDFPage.prototype.drawText = function (value, options) { drawn.push({ page: this, value, ...options }); return original.call(this, value, options); };
+    try {
+      for (const count of [9, 12, 15, 18]) {
+        drawn.length = 0;
+        const posts = Array.from({ length: count }, (_, i) => ({
+          title: `Story ${i + 1}`, summary: 'A community story with more details. '.repeat(20),
+          url: `https://stjohnspark.org/news/${i + 1}/`,
+        }));
+        const givingUrl = 'https://stjohnspark.org/give';
+        const doc = await PDFDocument.load(await renderNewsletterPdf({ ...issue, posts, givingUrl }, 'print-booklet'));
+        const logicalPages = Math.ceil((2 + Math.ceil((count - 2) / 3)) / 4) * 4;
+        assert.equal(doc.getPageCount(), logicalPages / 2);
+        const titles = drawn.filter(item => /^STORY \d+$/.test(item.value));
+        assert.deepEqual(titles.map(item => item.value), posts.map(post => post.title.toUpperCase()));
+        const front = drawn.find(item => item.value === 'THIS SUNDAY').page;
+        const giving = drawn.find(item => item.value === 'Will You Partner With Us?').page;
+        assert.equal(new Set([front, giving, ...titles.map(item => item.page)]).size, logicalPages);
+        if (count === 9) assert.ok(titles.some(item => item.size > 12), 'Spare pages should allow larger typography');
+        assert.ok(drawn.filter(item => item.size >= 9).every(item => item.y >= 38));
+        const links = doc.getPages().flatMap(page => (page.node.lookupMaybe(PDFName.of('Annots'), PDFArray)?.asArray() ?? []).map(ref => doc.context.lookup(ref, PDFDict).lookup(PDFName.of('A'), PDFDict).lookup(PDFName.of('URI'), PDFString).decodeText()));
+        for (const post of posts) assert.ok(links.includes(post.url));
+        assert.ok(links.includes(givingUrl));
+      }
+    } finally { PDFPage.prototype.drawText = original; }
+  });
   await test('long summaries preserve every full-story link', async () => {
     const posts = Array.from({ length: 8 }, (_, i) => ({
       title: `Community story ${i + 1}`, category: 'update', summary: 'Our community gathers to share food, friendship and faith. '.repeat(i === 0 ? 120 : 8),
