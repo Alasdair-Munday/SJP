@@ -78,7 +78,7 @@ Praying for unity in the Church, for the gospel to reach every person, and for t
 
 ### 10pm–midnight | Open prayer and worship
 
-**Prayer led by Gerald Nnasor**
+**Prayer led by Lovelyn and Gerald Nnasor**
 
 **Worship with Maisie Clark**, Worship Pastor at C3 Hope, **and Joshua Forde** from the Empower Worship team.
 
