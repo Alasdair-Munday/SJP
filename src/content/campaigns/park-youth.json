@@ -5,8 +5,8 @@
     {
       "type": "intro",
       "title": "Park Youth Programme 2026/27",
-      "body": "Explore our planned activities for the year ahead. Dates are provisional until confirmed by the youth team. Contact us for the latest details, timings and arrangements.",
-      "backgroundTone": "door",
+      "body": "Here is our calendar of youth events for this year! Take a look and please come along if you're aged 10-18.",
+      "backgroundTone": "stone",
       "ctas": [
         {
           "label": "About Park Youth",
@@ -15,7 +15,13 @@
       ]
     },
     {
-      "type": "campaignPosts"
+      "type": "campaignPosts",
+      "tag": "park-youth",
+      "backgroundTones": [
+        "pink",
+        "orange",
+        "door"
+      ]
     }
   ]
 }
