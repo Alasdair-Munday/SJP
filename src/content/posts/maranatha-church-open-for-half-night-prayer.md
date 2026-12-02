@@ -36,6 +36,8 @@ A calm space to explore the prayer stations at your own pace. There will be refl
 
 ### 6:30–7pm | Prayer for Park: Food security
 
+**Led by Becca and Ally**
+
 Praying for those in our parish who are struggling to afford food, St John's food bank and other provision in the area. Asking for god to provide daily bread to those who need it most.
 
 ### 7–7:30pm | Honest Advent reflections
