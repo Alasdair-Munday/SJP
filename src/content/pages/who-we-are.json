@@ -330,11 +330,25 @@
         {
           "title": "Leah Fraser",
           "tag": "New Wine Discipleship Year",
+          "image": {
+            "src": "/images/profile-photos/leah-fraser.webp",
+            "alt": "Leah Fraser",
+            "maskShape": "/images/shapes/circle-shape-4.png",
+            "objectPosition": "50% 25%",
+            "frameTone": "door"
+          },
           "tone": "stone"
         },
         {
           "title": "Toby Perrin",
           "tag": "New Wine Discipleship Year",
+          "image": {
+            "src": "/images/profile-photos/toby-perrin.webp",
+            "alt": "Toby Perrin",
+            "maskShape": "/images/shapes/circle-shape.png",
+            "objectPosition": "50% 23%",
+            "frameTone": "grass"
+          },
           "tone": "stone"
         }
       ]
