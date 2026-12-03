@@ -1,3 +1,8 @@
+export const defaultSiteImage = {
+  src: "/images/uploads/eden-in-park-default.webp",
+  alt: "Eden in Park artwork over a photo of the St John’s Park church family",
+};
+
 const managedAssetPrefixes = ["/images/uploads/", "/images/profile-photos/"] as const;
 
 export const isManagedAssetPath = (src: string) =>

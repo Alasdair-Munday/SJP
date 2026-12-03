@@ -1,5 +1,6 @@
 ---
 import { getSiteConfig } from "../lib/content";
+import { defaultSiteImage } from "../lib/images";
 import SiteFooter from "../components/site/SiteFooter.astro";
 import SiteHeader from "../components/site/SiteHeader.astro";
 import "../styles/tokens.css";
@@ -22,8 +23,8 @@ const currentPath = Astro.url.pathname.replace(/\/$/, "") || "/";
 const pageTitle = title === "Home" ? site.shortTitle : `${title} | ${site.shortTitle}`;
 const pageDescription = description ?? site.metaDescription;
 const canonicalUrl = new URL(currentPath === "/" ? "/" : currentPath, site.siteUrl).toString();
-const socialImage = new URL(image ?? "/images/line-drawing.png", site.siteUrl).toString();
-const socialImageAlt = imageAlt ?? site.brand.lockupAlt;
+const socialImage = new URL(image ?? defaultSiteImage.src, site.siteUrl).toString();
+const socialImageAlt = imageAlt ?? (image ? site.brand.lockupAlt : defaultSiteImage.alt);
 const analyticsToken = import.meta.env.PUBLIC_CLOUDFLARE_WEB_ANALYTICS_TOKEN;
 ---
 

@@ -1,4 +1,5 @@
 import { defineCollection, z } from "astro:content";
+import { defaultSiteImage } from "./lib/images";
 
 const toneSchema = z.enum([
   "park",
@@ -69,8 +70,7 @@ const optionalImageSchema = z.preprocess((value) => {
 }, imageSchema.optional());
 
 const defaultPostFeaturedImage = {
-  src: "/images/line-drawing.png",
-  alt: "Line drawing of St John's Park",
+  ...defaultSiteImage,
   maskShape: "/images/shapes/rectangle-cut-corner.png",
   frameTone: "stone" as const,
 };
@@ -378,7 +378,7 @@ const events = defineCollection({
     summary: z.string(),
     location: z.string().optional(),
     timeText: z.string().optional(),
-    image: optionalImageSchema,
+    image: optionalImageSchema.transform((image): z.infer<typeof imageSchema> => image ?? defaultSiteImage),
   }),
 });
 

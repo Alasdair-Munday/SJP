@@ -2,6 +2,7 @@
 import type { CollectionEntry } from "astro:content";
 import MaskedImage from "../sections/MaskedImage.astro";
 import { withoutImageMask } from "../../lib/content";
+import { defaultSiteImage } from "../../lib/images";
 
 interface Card {
   title: string;
@@ -20,18 +21,17 @@ interface Props {
   readMore?: string;
 }
 const { cards, readMore = "Read more" } = Astro.props;
-const fallbackImage = { src: "/images/line-drawing.png", alt: "Line drawing of St John's Park" };
 ---
 <div class="news-grid" data-news-grid>
   {cards.map((card, index) => (
     <article class="news-card news-card--feed" data-category={card.category} data-featured={index === 0 ? "true" : undefined}>
       {card.href ? (
         <a class="news-card__image-link" href={card.href} aria-label={card.title}>
-          <MaskedImage image={withoutImageMask(card.image ?? fallbackImage)} class="news-card__media news-card__media--article" />
+          <MaskedImage image={withoutImageMask(card.image ?? defaultSiteImage)} class="news-card__media news-card__media--article" />
         </a>
       ) : (
         <div class="news-card__image-link">
-          <MaskedImage image={withoutImageMask(card.image ?? fallbackImage)} class="news-card__media news-card__media--article" />
+          <MaskedImage image={withoutImageMask(card.image ?? defaultSiteImage)} class="news-card__media news-card__media--article" />
         </div>
       )}
       <div class="news-card__body">

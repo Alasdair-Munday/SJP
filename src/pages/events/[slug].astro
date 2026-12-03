@@ -17,7 +17,12 @@ const later = sessions.events.slice(1);
 const serviceType = (title?: string) => title?.startsWith("10:45 Service · ") ? title.replace("10:45 Service · ", "") : undefined;
 ---
 
-<BaseLayout title={eventPage.data.title} description={eventPage.data.summary}>
+<BaseLayout
+  title={eventPage.data.title}
+  description={eventPage.data.summary}
+  image={eventPage.data.image.src}
+  imageAlt={eventPage.data.image.alt}
+>
   <div class="utility-shell page-stack post-detail-shell">
     <article class="content-band post-detail-article event-detail" data-tone="stone">
       <div class="post-detail__header">
@@ -27,7 +32,7 @@ const serviceType = (title?: string) => title?.startsWith("10:45 Service · ") ?
           <h1 class="display-title post-detail__title">{eventPage.data.title}</h1>
           <p class="lede post-detail__lede">{eventPage.data.summary}</p>
         </div>
-        {eventPage.data.image && <MaskedImage image={withoutImageMask(eventPage.data.image)} class="post-detail__media" priority />}
+        <MaskedImage image={withoutImageMask(eventPage.data.image)} class="post-detail__media" priority />
       </div>
       <div class="post-detail__body-grid">
         <div class="post-detail__content"><Content /></div>
