@@ -1,0 +1,71 @@
+import { createHash, createHmac } from "node:crypto";
+
+const env = (name) => process.env[name] || "";
+export const trimSlashes = (value) => value.replace(/^\/+|\/+$/g, "");
+const sha256Hex = (value) => createHash("sha256").update(value).digest("hex");
+const hmac = (key, value, encoding) => createHmac("sha256", key).update(value).digest(encoding);
+const encodePathSegment = (segment) => encodeURIComponent(segment).replace(/[!'()*]/g, (char) => `%${char.charCodeAt(0).toString(16).toUpperCase()}`);
+export const encodeKey = (key) => key.split("/").map(encodePathSegment).join("/");
+export const sanitizeFilename = (filename) => filename.normalize("NFKD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-zA-Z0-9._-]+/g, "-").replace(/^-+|-+$/g, "");
+
+const r2Host = () => `${env("CLOUDFLARE_R2_ACCOUNT_ID")}.r2.cloudflarestorage.com`;
+const bucket = () => env("CLOUDFLARE_R2_BUCKET");
+export const baseUrl = () => env("ASSET_CDN_BASE_URL").replace(/\/+$/, "");
+
+const getSigningKey = (dateStamp) => {
+  const dateKey = hmac(`AWS4${env("CLOUDFLARE_R2_SECRET_ACCESS_KEY")}`, dateStamp);
+  const regionKey = hmac(dateKey, "auto");
+  const serviceKey = hmac(regionKey, "s3");
+  return hmac(serviceKey, "aws4_request");
+};
+
+const assertConfigured = () => {
+  const missing = [
+    "ASSET_CDN_BASE_URL",
+    "CLOUDFLARE_R2_ACCOUNT_ID",
+    "CLOUDFLARE_R2_BUCKET",
+    "CLOUDFLARE_R2_ACCESS_KEY_ID",
+    "CLOUDFLARE_R2_SECRET_ACCESS_KEY",
+  ].filter((name) => !env(name));
+
+  if (missing.length) {
+    throw new Error(`Missing required environment variables: ${missing.join(", ")}`);
+  }
+};
+
+export const signR2Request = async ({ method, key = "", query = "", body = new Uint8Array(), contentType = "", metadata = {} }) => {
+  assertConfigured();
+
+  const now = new Date();
+  const amzDate = now.toISOString().replace(/[:-]|\.\d{3}/g, "");
+  const dateStamp = amzDate.slice(0, 8);
+  const host = r2Host();
+  const canonicalUri = `/${bucket()}${key ? `/${encodeKey(key)}` : ""}`;
+  const payloadHash = sha256Hex(body);
+  const headers = {
+    ...metadata,
+    host,
+    "x-amz-content-sha256": payloadHash,
+    "x-amz-date": amzDate,
+  };
+
+  if (contentType) headers["content-type"] = contentType;
+
+  const sortedHeaderNames = Object.keys(headers).sort();
+  const canonicalHeaders = sortedHeaderNames.map((name) => `${name}:${headers[name]}\n`).join("");
+  const signedHeaders = sortedHeaderNames.join(";");
+  const canonicalRequest = [method, canonicalUri, query, canonicalHeaders, signedHeaders, payloadHash].join("\n");
+  const scope = `${dateStamp}/auto/s3/aws4_request`;
+  const stringToSign = ["AWS4-HMAC-SHA256", amzDate, scope, sha256Hex(canonicalRequest)].join("\n");
+  const signature = hmac(getSigningKey(dateStamp), stringToSign, "hex");
+
+  headers.authorization = `AWS4-HMAC-SHA256 Credential=${env("CLOUDFLARE_R2_ACCESS_KEY_ID")}/${scope}, SignedHeaders=${signedHeaders}, Signature=${signature}`;
+
+  return fetch(`https://${host}${canonicalUri}${query ? `?${query}` : ""}`, {
+    method,
+    headers,
+    body: method === "GET" || method === "HEAD" || method === "DELETE" ? undefined : body,
+    redirect: "error",
+  });
+};
+

@@ -241,7 +241,12 @@ collections:
             collapsed: true
             fields:
               - {label: "Label", name: "label", widget: "string"}
-              - {label: "Href", name: "href", widget: "string"}
+              - label: "Policy file"
+                name: "href"
+                widget: "file"
+                media_library:
+                  config:
+                    downloads: true
               
           - label: "Talks Configuration"
             name: "talks"
