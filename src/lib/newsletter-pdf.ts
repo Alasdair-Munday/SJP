@@ -6,7 +6,7 @@ import * as brand from '../assets/pdf-fonts/brand';
 import type { NewsletterData } from './newsletter';
 import { compactSchedule } from './calendar/compact.mjs';
 import { pdfTimetable, isMorningPrayer } from './calendar/pdf-timetable.mjs';
-import { timeLabel } from './calendar/dates.mjs';
+import { addDays, dateKey, timeLabel } from './calendar/dates.mjs';
 
 export type NewsletterPdfEdition = 'print' | 'print-full-page' | 'print-booklet' | 'digital';
 export const givingCopy = 'We have a vision to see Eden life spring up in our community through the love of Jesus.\n\nThis requires financial resources. Your regular gift will make a huge difference to us in seeing our kingdom dreams come to life. A regular gift through the Parish Giving Scheme is the best way to give.\n\nScan the QR code to sign up.';
@@ -163,19 +163,26 @@ async function renderLayout(newsletter: NewsletterData, edition: NewsletterPdfEd
   const frontTop = y;
   const sunday: Row[] = [], week: Row[] = [];
   let current = sunday;
-  const section = (title: string) => current.push(...rows(title, columnWidth - 24, headline, 12, 18, panelHeading));
+  const timetable = pdfTimetable(newsletter.schedule);
+  const monthDay = new Intl.DateTimeFormat('en-GB', { timeZone: 'UTC', day: 'numeric', month: 'short' });
+  const asDate = (key: string) => new Date(`${key}T12:00:00Z`);
+  const start = dateKey(newsletter.schedule.start);
+  const lastWeekday = addDays(dateKey(newsletter.schedule.end), -2);
+  const sundayTitle = timetable.sunday?.label ?? 'Sunday';
+  const weekTitle = monthDay.formatRange(asDate(start), asDate(lastWeekday)).replace(/\s*–\s*/g, '–');
+  const section = (title: string) => current.push(...rows(title, columnWidth - 24, bold, 11, 15, panelHeading));
+  const timetableHeading = (continued: boolean) => rows(continued ? 'Coming up (continued)' : 'Coming up', fullWidth - 20, headline, 13, 20, panelHeading);
+  const rowHeight = (items: Row[]) => items.reduce((sum, row) => sum + row.leading, 0);
   const small = (value: string, strong = false) => current.push(...rows(value, columnWidth - 24, strong ? bold : body, 9, 12, panelText));
-  section('THIS SUNDAY');
+  section(sundayTitle);
   if (newsletter.schedule.message) small(newsletter.schedule.message);
   if (newsletter.schedule.status !== 'unavailable') {
-    const timetable = pdfTimetable(newsletter.schedule);
     const sundayEvents = timetable.sunday?.events.filter((event) => !isMorningPrayer(event)) ?? [];
     if (sundayEvents.length) {
-      small(timetable.sunday!.label);
       for (const event of sundayEvents) { small(timeLabel(event), true); small(event.title.replace(/^10:45 Service · /, '')); }
     } else small('No Sunday events listed.');
     current = week;
-    section('THIS WEEK');
+    section(weekTitle);
     if (timetable.prayers.length) {
       small('Morning prayer', true);
       for (const entry of compactSchedule(timetable.prayers)) small(`${entry.dayLabel} · ${entry.timeLabel}`);
@@ -190,10 +197,10 @@ async function renderLayout(newsletter: NewsletterData, edition: NewsletterPdfEd
     if (!timetable.prayers.length && !timetable.days.length) small('No weekday events listed.');
   } else {
     current = week;
-    section('THIS WEEK');
+    section(weekTitle);
   }
 
-  const scheduleHeight = Math.max(...[sunday, week].map(items => items.reduce((sum, row) => sum + row.leading, 0))) + 20;
+  const scheduleHeight = rowHeight(timetableHeading(false)) + Math.max(rowHeight(sunday), rowHeight(week)) + 20;
   const leadTitle = newsletter.thought?.title ?? (newsletter.introduction ? 'Life at St John’s Park' : '');
   const leadText = newsletter.thought?.body ?? newsletter.introduction ?? '';
   const image = photos[0];
@@ -236,19 +243,21 @@ async function renderLayout(newsletter: NewsletterData, edition: NewsletterPdfEd
   let sundayPending = sunday, weekPending = week;
   let continued = false;
   do {
-    const continuationHeading = (title: string): Row[] => rows(`${title} (CONTINUED)`, columnWidth - 24, headline, 11, 18, panelHeading);
-    const sundayRows = continued && sundayPending.length ? [...continuationHeading('THIS SUNDAY'), ...sundayPending] : sundayPending;
-    const weekRows = continued && weekPending.length ? [...continuationHeading('THIS WEEK'), ...weekPending] : weekPending;
-    const panelHeight = Math.min(timetableTop - bottom, Math.max(...[sundayRows, weekRows].map(items => items.reduce((sum, row) => sum + row.leading, 0))) + 20);
+    const continuationLabel = (title: string): Row[] => rows(title, columnWidth - 24, bold, 11, 15, panelHeading);
+    const sundayRows = continued && sundayPending.length ? [...continuationLabel(sundayTitle), ...sundayPending] : sundayPending;
+    const weekRows = continued && weekPending.length ? [...continuationLabel(weekTitle), ...weekPending] : weekPending;
+    const heading = timetableHeading(continued);
+    const panelHeight = Math.min(timetableTop - bottom, rowHeight(heading) + Math.max(rowHeight(sundayRows), rowHeight(weekRows)) + 20);
     if (digital) page.drawRectangle({ x: margin, y: timetableTop - panelHeight, width: fullWidth, height: panelHeight, color: green });
-    const sundayResult = drawRows(sundayRows, margin + 10, timetableTop - 10, bottom + 8);
-    const weekResult = drawRows(weekRows, margin + columnWidth + gap + 10, timetableTop - 10, bottom + 8);
+    const columnsTop = drawRows(heading, margin + 10, timetableTop - 10, bottom + 8).position;
+    const sundayResult = drawRows(sundayRows, margin + 10, columnsTop, bottom + 8);
+    const weekResult = drawRows(weekRows, margin + columnWidth + gap + 10, columnsTop, bottom + 8);
     sundayPending = sundayResult.remaining;
     weekPending = weekResult.remaining;
     const panelBottom = Math.max(bottom, Math.min(sundayResult.position, weekResult.position) - 8);
     const ruleColor = digital ? rgb(1, 1, 1) : green;
     page.drawRectangle({ x: margin, y: panelBottom, width: fullWidth, height: timetableTop - panelBottom, borderColor: ruleColor, borderWidth: 0.8 });
-    page.drawLine({ start: { x: margin + columnWidth + gap / 2, y: timetableTop }, end: { x: margin + columnWidth + gap / 2, y: panelBottom }, thickness: 0.6, color: ruleColor });
+    page.drawLine({ start: { x: margin + columnWidth + gap / 2, y: columnsTop }, end: { x: margin + columnWidth + gap / 2, y: panelBottom }, thickness: 0.6, color: ruleColor });
     pageBottoms.set(page, panelBottom);
     if (sundayPending.length || weekPending.length) { newPage(); timetableTop = y; continued = true; }
   } while (sundayPending.length || weekPending.length);

@@ -20,8 +20,14 @@ try {
     try {
       await renderNewsletterPdf({ ...issue, thought: { title: 'Weekly thought', body: 'A reflection for our church that should use the full width of the page. '.repeat(3) }, posts: [{ title: 'An event', category: 'event', eventDetails: '1 December', summary: 'Come along.', url: 'https://stjohnspark.org/event' }] }, 'digital');
       const thought = items.find(item => item.value === 'WEEKLY THOUGHT');
-      const sunday = items.find(item => item.value === 'THIS SUNDAY');
+      const sunday = items.find(item => item.value === 'Sunday 18 October');
+      const heading = items.find(item => item.value === 'Coming up');
+      const weekdays = items.find(item => item.value === '12–17 Oct');
       assert.equal(thought.page, sunday.page);
+      assert.equal(heading.page, sunday.page);
+      assert.equal(weekdays.page, sunday.page);
+      assert.ok(heading.y > sunday.y && heading.y > weekdays.y);
+      assert.ok(!items.some(item => /^THIS (SUNDAY|WEEK)$/.test(item.value)));
       assert.ok(sunday.y < thought.y);
       assert.ok(!items.some(item => item.value === 'UPCOMING EVENTS'));
       assert.ok(items.some(item => item.page === thought.page && item.value.includes('full width of the page')));
@@ -45,13 +51,13 @@ try {
       const beside = items.filter(item => item.page === front && item.value.includes('community gathers') && item.y < photo.y + photo.height && item.y + item.size > photo.y);
       assert.ok(beside.length);
       for (const item of beside) assert.ok(item.x + item.font.widthOfTextAtSize(item.value, item.size) <= photo.x - 10);
-      const sunday = items.find(item => item.value === 'THIS SUNDAY');
-      const week = items.find(item => item.value === 'THIS WEEK');
+      const sunday = items.find(item => item.value === 'Sunday 18 October');
+      const week = items.find(item => item.value === '12–17 Oct');
       assert.ok(sunday && week && sunday.page === week.page && sunday.page !== front && week.x > sunday.x + 150);
       assert.equal(sunday.y, week.y);
       assert.ok(items.some(item => item.value === 'Weekday event 0' || item.value.includes('Weekday event 0')));
       for (const item of items.filter(item => item.page === front && item.size > 7)) assert.ok(item.y >= 46, `Front-page text crossed the footer: ${item.value}`);
-      assert.ok(items.filter(item => item.value.startsWith('THIS WEEK')).length > 1);
+      assert.ok(items.some(item => item.value === 'Coming up (continued)'));
       assert.ok(items.some(item => item.value === 'A reflection (continued)'));
       const request = new URL(requests[0]);
       assert.equal(request.searchParams.has('h'), false);
@@ -65,12 +71,12 @@ try {
       const events = Array.from({ length: 9 }, (_, i) => ({ title: `Gathering ${i}`, start: new Date('2026-10-12T12:00:00Z'), end: new Date('2026-10-12T13:00:00Z') }));
       await renderNewsletterPdf({ ...issue, thought: { title: 'Reflection', body: 'A sentence about our community. '.repeat(65) }, schedule: { ...issue.schedule, events } }, 'digital');
       const front = items.find(item => item.value === 'REFLECTION').page;
-      const sunday = items.find(item => item.value === 'THIS SUNDAY');
-      const week = items.find(item => item.value === 'THIS WEEK');
+      const sunday = items.find(item => item.value === 'Sunday 18 October');
+      const week = items.find(item => item.value === '12–17 Oct');
       assert.notEqual(sunday.page, front);
       assert.equal(sunday.page, week.page);
       assert.equal(sunday.y, week.y);
-      assert.ok(!items.some(item => item.value === 'THIS WEEK (CONTINUED)'));
+      assert.ok(!items.some(item => item.value === 'Coming up (continued)'));
       for (let i = 0; i < events.length; i++) assert.ok(items.some(item => item.page === week.page && item.value.includes(`Gathering ${i}`)));
     } finally { PDFPage.prototype.drawText = original; }
   });
@@ -93,7 +99,7 @@ try {
       assert.equal(Math.round(four.getPage(0).getWidth()), 595);
       assert.equal(drawn.filter(item => /^STORY [0-7]$/.test(item.value)).length, 8);
       const titles = drawn.filter(item => /^STORY [0-7]$/.test(item.value));
-      const timetable = drawn.find(item => item.value === 'THIS WEEK');
+      const timetable = drawn.find(item => item.value === '12–17 Oct');
       assert.equal(titles[0].page, timetable.page);
       assert.ok(titles[0].y < timetable.y - 20);
       assert.notEqual(titles[0].page, titles[7].page);
@@ -123,7 +129,7 @@ try {
         assert.equal(doc.getPageCount(), logicalPages / 2);
         const titles = drawn.filter(item => /^STORY \d+$/.test(item.value));
         assert.deepEqual(titles.map(item => item.value), posts.map(post => post.title.toUpperCase()));
-        const front = drawn.find(item => item.value === 'THIS SUNDAY').page;
+        const front = drawn.find(item => item.value === 'Sunday 18 October').page;
         const giving = drawn.find(item => item.value === 'Will You Partner With Us?').page;
         assert.equal(new Set([front, giving, ...titles.map(item => item.page)]).size, logicalPages);
         const backStories = titles.filter(item => item.page === giving);
