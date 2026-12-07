@@ -2,9 +2,9 @@
 title: "We're recruiting a Parish Nurse"
 summary: "Help our neighbours experience Eden in Park by showing the love of Jesus through compassionate and thoughtful healthcare support."
 category: update
-publishDate: 2026-11-25
+publishDate: 2026-12-07
 displayOnNewsletter: true
-newsletterDisplayUntil: 2026-11-30
+newsletterDisplayUntil: 2027-01-04
 featuredImage:
   src: /images/uploads/park hill.jpeg
   alt: Park Hill, Sheffield
