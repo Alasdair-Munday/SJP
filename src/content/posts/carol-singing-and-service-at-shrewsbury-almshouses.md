@@ -4,7 +4,7 @@ summary: Join us for our annual carol singing and Christmas service at Shrewsbur
 category: event
 campaignTags:
   - christmas
-publishDate: 2026-12-07
+publishDate: 2026-12-06
 displayOnNewsletter: true
 eventDate: 2026-12-13
 timeText: 3 pm
