@@ -1,6 +1,8 @@
 ---
 title: Carol Singing and Service at Shrewsbury Almshouses
-summary: Join us for our annual carol singing and Christmas service at Shrewsbury Almshouses on Norfolk Road, Sunday 13 December at 3 pm. Everyone is welcome. Speak to Bess for details.
+summary: Join us for our annual carol singing and Christmas service at
+  Shrewsbury Almshouses on Norfolk Road, Sunday 13 December at 3 pm. Everyone is
+  welcome. Speak to Bess for details.
 category: event
 campaignTags:
   - christmas
@@ -10,7 +12,9 @@ eventDate: 2026-12-13
 timeText: 3 pm
 location: Shrewsbury Almshouses, Norfolk Road, Sheffield S2 2SU
 ctaLabel: Email Bess
-ctaHref: "mailto:carols-2026@stjohnspark.org"
+ctaHref: mailto:carols-2026@stjohnspark.org
+featuredImage:
+  src: /images/uploads/christmas singing.jpg
 ---
 
 Every December, we visit our neighbours at Shrewsbury Almshouses for carol singing and a Christmas service. The residents really appreciate this annual visit, and you’re warmly invited to come along and sing with us.
