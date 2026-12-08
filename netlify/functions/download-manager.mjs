@@ -1,5 +1,5 @@
 import { downloadHeaders, downloadPrefix, isDocumentName, maxDownloadBytes } from "../lib/downloads.mjs";
-import { sanitizeFilename, signR2Request } from "../lib/r2.mjs";
+import { listR2Objects, sanitizeFilename, signR2Request } from "../lib/r2.mjs";
 
 const productionOrigin = "https://stjohnspark.org";
 const repository = "alasdair-munday/sjp";
@@ -34,36 +34,16 @@ async function isEditor(request) {
   return response.ok;
 }
 
-const xmlText = (value) => value.replace(/&(amp|lt|gt|quot|apos);/g, (_, entity) =>
-  ({ amp: "&", lt: "<", gt: ">", quot: '"', apos: "'" })[entity]);
-const tag = (xml, name) => xmlText(xml.match(new RegExp("<" + name + ">([\\s\\S]*?)</" + name + ">"))?.[1] || "");
 const validEtag = (etag) => /^"[a-f0-9]{32}(?:-\d+)?"$/i.test(etag);
 
 async function listDocuments() {
   const items = [];
-  let cursor;
-  do {
-    const query = new URLSearchParams({ "encoding-type": "url", "list-type": "2", prefix: downloadPrefix });
-    if (cursor) query.set("continuation-token", cursor);
-    query.sort();
-    const response = await signR2Request({
-      method: "GET",
-      query: query.toString().replace(/\+/g, "%20").replace(/\*/g, "%2A").replace(/%7E/g, "~"),
-    });
-    const xml = await response.text();
-    if (!response.ok) return fail("Could not list downloads. Try again.", 502);
-
-    for (const [entry] of xml.matchAll(/<Contents>[\s\S]*?<\/Contents>/g)) {
-      const key = decodeURIComponent(tag(entry, "Key"));
-      const name = key.slice(downloadPrefix.length);
-      const etag = tag(entry, "ETag");
-      if (key.startsWith(downloadPrefix) && isDocumentName(name) && validEtag(etag)) {
-        items.push({ name, path: "/" + key, etag, size: Number(tag(entry, "Size")) });
-      }
+  for (const { key, etag, size } of await listR2Objects(downloadPrefix)) {
+    const name = key.slice(downloadPrefix.length);
+    if (key.startsWith(downloadPrefix) && isDocumentName(name) && validEtag(etag)) {
+      items.push({ name, path: "/" + key, etag, size });
     }
-    cursor = tag(xml, "NextContinuationToken");
-  } while (cursor);
-
+  }
   return json({ items });
 }
 

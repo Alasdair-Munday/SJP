@@ -69,3 +69,36 @@ export const signR2Request = async ({ method, key = "", query = "", body = new U
   });
 };
 
+const xmlText = (value) => value.replace(/&(amp|lt|gt|quot|apos);/g, (_, entity) =>
+  ({ amp: "&", lt: "<", gt: ">", quot: '"', apos: "'" })[entity]);
+const tag = (xml, name) => xmlText(xml.match(new RegExp("<" + name + ">([\\s\\S]*?)</" + name + ">"))?.[1] || "");
+
+// Request URL-encoded keys so filenames can be decoded without XML ambiguities.
+export async function listR2Objects(prefix) {
+  const objects = [];
+  let cursor;
+  do {
+    const query = new URLSearchParams({ "encoding-type": "url", "list-type": "2", prefix });
+    if (cursor) query.set("continuation-token", cursor);
+    query.sort();
+    const response = await signR2Request({
+      method: "GET",
+      query: query.toString().replace(/\+/g, "%20").replace(/\*/g, "%2A").replace(/%7E/g, "~"),
+    });
+    const xml = await response.text();
+    if (!response.ok) throw new Error(`Unable to list assets from Cloudflare R2 (${response.status}).`);
+
+    for (const [entry] of xml.matchAll(/<Contents>[\s\S]*?<\/Contents>/g)) {
+      objects.push({
+        key: decodeURIComponent(tag(entry, "Key")),
+        etag: tag(entry, "ETag"),
+        size: Number(tag(entry, "Size")),
+        lastModified: tag(entry, "LastModified"),
+      });
+    }
+    const next = tag(xml, "NextContinuationToken");
+    if (next && next === cursor) throw new Error("Cloudflare R2 returned a repeated listing cursor.");
+    cursor = next;
+  } while (cursor);
+  return objects;
+}

@@ -39,6 +39,13 @@ Open `/admin/` to edit content through Decap CMS. Publishing changes updates
   full story; the article page and email export include the full body. Use Display on Newsletter and Display Until to control inclusion;
   events use Event Date and the optional Event End Date.
 
+### Finding uploaded images
+
+In **Media → Images** or an image picker, choose a folder, search by filename
+and sort by latest update or name. Mark images as favourites and use
+**Favourites only** to find them again. Favourites are saved in the current
+browser. Choose the destination folder before uploading new images.
+
 ### Public downloads
 
 In the live Content Manager, open **Media → Downloads** to upload a PDF or Word

@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import media from "../netlify/functions/cdn-media.mjs";
 import manage from "../netlify/functions/download-manager.mjs";
 import download from "../netlify/functions/download-file.mjs";
 
@@ -105,4 +106,41 @@ test("CMS downloads require the correct site session and preserve public URLs on
   const removed = await manage(new Request(admin + "?name=policy.pdf", { method: "DELETE", headers: auth }));
   assert.equal(removed.status, 200);
   assert.equal((await lookup()).status, 404);
+});
+
+test("image listing follows R2 cursors and includes modification times and decoded filenames", async (t) => {
+  for (const variable of [
+    "ASSET_CDN_BASE_URL", "CLOUDFLARE_R2_ACCOUNT_ID", "CLOUDFLARE_R2_BUCKET",
+    "CLOUDFLARE_R2_ACCESS_KEY_ID", "CLOUDFLARE_R2_SECRET_ACCESS_KEY",
+  ]) {
+    const previous = process.env[variable];
+    process.env[variable] = "fixture";
+    t.after(() => {
+      if (previous === undefined) delete process.env[variable];
+      else process.env[variable] = previous;
+    });
+  }
+
+  const cursors = [];
+  t.mock.method(globalThis, "fetch", async (input) => {
+    const url = new URL(input);
+    assert.equal(url.searchParams.get("prefix"), "images/profile-photos/");
+    assert.equal(url.searchParams.get("encoding-type"), "url");
+    const cursor = url.searchParams.get("continuation-token");
+    cursors.push(cursor);
+    const object = (name) => "<Contents><Key>images%2Fprofile-photos%2F" + name +
+      "</Key><LastModified>2026-12-08T10:00:00.000Z</LastModified><Size>21</Size></Contents>";
+    const page = cursor
+      ? object("Choir%20%26%20Friends.jpg") + object("notes.pdf")
+      : object("Claire.jpg") + "<NextContinuationToken>a+b&amp;c=</NextContinuationToken>";
+    return new Response("<ListBucketResult>" + page + "</ListBucketResult>");
+  });
+
+  const response = await media(new Request("https://stjohnspark.org/.netlify/functions/cdn-media?folder=/images/profile-photos"));
+  assert.equal(response.status, 200);
+  assert.deepEqual(cursors, [null, "a+b&c="]);
+  const { items } = await response.json();
+  assert.deepEqual(items.map(({ name }) => name), ["Claire.jpg", "Choir & Friends.jpg"]);
+  assert.equal(items[1].path, "/images/profile-photos/Choir & Friends.jpg");
+  assert.equal(items[1].lastModified, "2026-12-08T10:00:00.000Z");
 });

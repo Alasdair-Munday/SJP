@@ -9,14 +9,16 @@
   const isManagedPath = (path) =>
     mediaPathPrefixes.some((prefix) => path === prefix || path.startsWith(`${prefix}/`));
 
-  const toAsset = (item) => ({
-    id: item.path,
-    name: item.name,
-    path: item.path,
-    url: item.path,
-    displayURL: item.path,
-    size: item.size,
-  });
+  const favouritesKey = "sjp-image-favourites";
+
+  const readFavourites = () => {
+    try {
+      const paths = JSON.parse(localStorage.getItem(favouritesKey));
+      return new Set(Array.isArray(paths) ? paths : []);
+    } catch {
+      return new Set();
+    }
+  };
 
   const requestJson = async (url, options = {}) => {
     const response = await fetch(url, options);
@@ -47,7 +49,7 @@
 
   const createDialog = ({ config, handlers, canSelect, imagesOnly }) => {
     const configuredFolder = normalizePath(config?.media_folder || "/images/uploads");
-    const folder = isManagedPath(configuredFolder) ? configuredFolder : "/images/uploads";
+    const initialFolder = isManagedPath(configuredFolder) ? configuredFolder : "/images/uploads";
     const documentsOnly = config?.downloads === true;
     const canShowDownloads = documentsOnly || !imagesOnly;
     const root = document.createElement("div");
@@ -65,12 +67,25 @@
           <button type="button" aria-pressed="false" data-downloads>Downloads</button>
         </div>
         <section data-image-panel>
+          <div class="sjp-image-tools">
+            <label>Search images <input type="search" data-image-search placeholder="Filename"></label>
+            <label>Folder <select data-image-folder>
+              <option value="/images/uploads">General uploads</option>
+              <option value="/images/profile-photos">Profile photos</option>
+            </select></label>
+            <label>Sort by <select data-image-sort>
+              <option value="newest">Recently updated</option>
+              <option value="name">Filename A–Z</option>
+            </select></label>
+            <label class="sjp-image-favourite-filter"><input type="checkbox" data-only-favourites> Favourites only</label>
+          </div>
           <label class="sjp-media-library__upload">
-            <span>Upload image</span>
+            <span>Upload to this folder</span>
             <input type="file" accept="image/*" multiple />
           </label>
-          <p class="sjp-media-library__status" data-status>Loading assets…</p>
+          <p class="sjp-media-library__status" role="status" data-status>Loading assets…</p>
           <div class="sjp-media-library__grid" data-grid></div>
+          <button class="sjp-image-more" type="button" data-more hidden>Show more images</button>
         </section>
       </div>
     `;
@@ -94,7 +109,15 @@
       .sjp-media-library__upload input { max-width: 18rem; }
       .sjp-media-library__status { color: #58606b; }
       .sjp-media-library__grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: .85rem; }
-      .sjp-media-library__asset { display: grid; gap: .5rem; border: 1px solid #e1e4e8; background: #fff; border-radius: 12px; padding: .5rem; cursor: pointer; text-align: left; }
+      .sjp-image-tools { display: flex; flex-wrap: wrap; gap: .75rem; align-items: end; margin-bottom: 1rem; }
+      .sjp-image-tools label { display: grid; gap: .25rem; }
+      .sjp-image-tools .sjp-image-favourite-filter { display: flex; align-items: center; align-self: center; }
+      .sjp-image-card { min-width: 0; display: grid; gap: .35rem; align-content: start; }
+      .sjp-image-card a { color: inherit; text-decoration: none; }
+      .sjp-image-card [data-favourite], .sjp-image-more { border: 1px solid #87909c; background: #fff; border-radius: 6px; padding: .35rem .65rem; cursor: pointer; }
+      .sjp-image-card [aria-pressed="true"] { background: #fff3c2; }
+      .sjp-image-more { margin-top: 1rem; }
+      .sjp-media-library__asset { display: grid; min-width: 0; width: 100%; gap: .5rem; border: 1px solid #e1e4e8; background: #fff; border-radius: 12px; padding: .5rem; cursor: pointer; text-align: left; }
       .sjp-media-library__asset:hover, .sjp-media-library__asset:focus-visible { outline: 3px solid #84c5f4; outline-offset: 1px; }
       .sjp-media-library__asset img { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 8px; background: #f3f4f6; }
       .sjp-media-library__asset span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: .85rem; }
@@ -108,31 +131,128 @@
       status.textContent = message;
     };
 
-    const renderAssets = (items) => {
-      grid.innerHTML = "";
-      items.map(toAsset).forEach((asset) => {
-        const button = document.createElement("button");
-        button.type = "button";
-        button.className = "sjp-media-library__asset";
+    const search = root.querySelector("[data-image-search]");
+    const folderSelect = root.querySelector("[data-image-folder]");
+    const sort = root.querySelector("[data-image-sort]");
+    const onlyFavourites = root.querySelector("[data-only-favourites]");
+    const more = root.querySelector("[data-more]");
+    if (!mediaPathPrefixes.includes(initialFolder)) {
+      folderSelect.add(new Option(initialFolder, initialFolder));
+    }
+    folderSelect.value = initialFolder;
+
+    const favourites = readFavourites();
+    const pageSize = 48;
+    let items;
+    let visibleCount = pageSize;
+    let listing;
+    let uploading = false;
+
+    const searchTerms = (value) => value.toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+    const byName = (a, b) => a.name.localeCompare(b.name, "en", { numeric: true });
+    const byRecent = (a, b) =>
+      (b.lastModified || "").localeCompare(a.lastModified || "") || byName(a, b);
+
+    const renderAssets = () => {
+      grid.replaceChildren();
+      more.hidden = true;
+      if (!items) return;
+
+      const terms = searchTerms(search.value);
+      const matches = items
+        .filter((item) => (!onlyFavourites.checked || favourites.has(item.path)) &&
+          terms.every((term) => searchTerms(item.name).some((word) => word.includes(term))))
+        .sort(sort.value === "name" ? byName : byRecent);
+
+      for (const asset of matches.slice(0, visibleCount)) {
+        const card = document.createElement("div");
+        card.className = "sjp-image-card";
+        const assetPath = asset.path.split("/").map(encodeURIComponent).join("/");
+        const open = document.createElement(canSelect ? "button" : "a");
+        open.className = "sjp-media-library__asset";
+        if (canSelect) {
+          open.type = "button";
+          open.addEventListener("click", () => chooseAsset(asset, handlers));
+        } else {
+          open.href = assetPath;
+          open.target = "_blank";
+          open.rel = "noopener";
+        }
         const image = document.createElement("img");
-        image.src = asset.path;
+        image.src = assetPath;
         image.alt = "";
         image.loading = "lazy";
         const name = document.createElement("span");
         name.title = asset.name;
         name.textContent = asset.name;
-        button.append(image, name);
-        button.addEventListener("click", () => chooseAsset(asset, handlers));
-        grid.append(button);
-      });
-      setStatus(items.length ? `${items.length} assets available.` : "No assets found yet.");
+        open.append(image, name);
+
+        const favourite = document.createElement("button");
+        favourite.type = "button";
+        favourite.dataset.favourite = "";
+        favourite.textContent = "Favourite";
+        favourite.setAttribute("aria-label", "Favourite " + asset.name);
+        const updateFavourite = () => favourite.setAttribute("aria-pressed", String(favourites.has(asset.path)));
+        updateFavourite();
+        favourite.addEventListener("click", () => {
+          if (favourites.has(asset.path)) favourites.delete(asset.path);
+          else favourites.add(asset.path);
+          let stored = true;
+          try {
+            localStorage.setItem(favouritesKey, JSON.stringify([...favourites]));
+          } catch {
+            stored = false;
+          }
+          if (onlyFavourites.checked) {
+            renderAssets();
+            onlyFavourites.focus();
+          } else {
+            updateFavourite();
+          }
+          if (!stored) setStatus("The browser could only save this favourite for this session.");
+        });
+        card.append(open, favourite);
+        grid.append(card);
+      }
+
+      more.hidden = matches.length <= visibleCount;
+      setStatus(matches.length
+        ? "Showing " + Math.min(matches.length, visibleCount) + " of " + matches.length + " images."
+        : "No images match in this folder.");
     };
 
-    const refresh = async () => {
-      setStatus("Loading assets…");
-      const data = await requestJson(`/.netlify/functions/cdn-media?folder=${encodeURIComponent(folder)}`);
-      renderAssets(data.items || []);
+    const resetResults = () => {
+      visibleCount = pageSize;
+      renderAssets();
     };
+    search.addEventListener("input", resetResults);
+    sort.addEventListener("change", resetResults);
+    onlyFavourites.addEventListener("change", resetResults);
+    more.addEventListener("click", () => {
+      const firstNewImage = visibleCount;
+      visibleCount += pageSize;
+      renderAssets();
+      grid.children[firstNewImage]?.firstElementChild?.focus();
+    });
+
+    const refresh = async () => {
+      listing?.abort();
+      const controller = new AbortController();
+      listing = controller;
+      items = undefined;
+      resetResults();
+      setStatus("Loading images…");
+      try {
+        const url = "/.netlify/functions/cdn-media?folder=" + encodeURIComponent(folderSelect.value);
+        const data = await requestJson(url, { signal: controller.signal, cache: "no-store" });
+        if (controller.signal.aborted) return;
+        items = data.items || [];
+        renderAssets();
+      } catch (error) {
+        if (!controller.signal.aborted) setStatus(error.message);
+      }
+    };
+    folderSelect.addEventListener("change", refresh);
 
     root.querySelector("[data-close]").addEventListener("click", handlers.handleClose);
     root.addEventListener("click", (event) => {
@@ -141,17 +261,27 @@
 
     fileInput.addEventListener("change", async () => {
       const files = Array.from(fileInput.files || []);
-      if (!files.length) return;
+      if (!files.length || uploading) return;
 
+      uploading = true;
+      listing?.abort();
+      fileInput.disabled = folderSelect.disabled = true;
+      const folder = folderSelect.value;
+      let uploaded = 0;
       try {
         setStatus(`Uploading ${files.length} image${files.length === 1 ? "" : "s"}…`);
         for (const file of files) {
           await uploadAsset(file, folder);
+          uploaded++;
         }
-        fileInput.value = "";
         await refresh();
       } catch (error) {
-        setStatus(error.message);
+        await refresh();
+        setStatus(`${uploaded} of ${files.length} uploaded. ${error.message}`);
+      } finally {
+        fileInput.value = "";
+        uploading = false;
+        fileInput.disabled = folderSelect.disabled = false;
       }
     });
 
@@ -182,15 +312,16 @@
       downloadsButton.addEventListener("click", () => showDownloads(true));
       if (documentsOnly) showDownloads(true);
     }
-    if (!documentsOnly) refresh().catch((error) => setStatus(error.message));
+    if (!documentsOnly) refresh();
     root.querySelector("[data-close]").focus();
 
-    return { root, style, trigger };
+    return { root, style, trigger, cancelListing: () => listing?.abort() };
   };
 
   let dialog;
 
   const hideDialog = () => {
+    dialog?.cancelListing();
     dialog?.root.remove();
     dialog?.style.remove();
     dialog?.trigger?.focus();

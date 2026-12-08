@@ -1,4 +1,4 @@
-import { baseUrl, encodeKey, sanitizeFilename, signR2Request, trimSlashes } from "../lib/r2.mjs";
+import { baseUrl, encodeKey, listR2Objects, sanitizeFilename, signR2Request, trimSlashes } from "../lib/r2.mjs";
 
 const managedPrefixes = ["images/uploads", "images/profile-photos"];
 const allowedExtensions = new Set(["avif", "gif", "jpeg", "jpg", "png", "svg", "webp"]);
@@ -15,27 +15,16 @@ const toKeyFromPath = (path) => {
 };
 
 const listAssets = async (folder) => {
-  const prefix = `${trimSlashes(folder)}/`;
-  const keyPrefix = toKeyFromPath(prefix);
-  const query = new URLSearchParams({ "list-type": "2", prefix: keyPrefix }).toString();
-  const response = await signR2Request({ method: "GET", query });
-  const xml = await response.text();
-
-  if (!response.ok) {
-    throw new Error(`Unable to list assets from Cloudflare R2 (${response.status}).`);
-  }
-
-  return Array.from(xml.matchAll(/<Contents>[\s\S]*?<Key>([\s\S]*?)<\/Key>[\s\S]*?<Size>(\d+)<\/Size>[\s\S]*?<\/Contents>/g))
-    .map((match) => {
-      const key = match[1].replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">");
-      return {
-        name: key.split("/").pop(),
-        path: `/${key}`,
-        cdnUrl: `${baseUrl()}/${encodeKey(key)}`,
-        size: Number(match[2]),
-      };
-    })
-    .filter((item) => allowedExtensions.has(item.name.split(".").pop()?.toLowerCase() || ""));
+  const prefix = `${toKeyFromPath(folder)}/`;
+  return (await listR2Objects(prefix))
+    .map(({ key, size, lastModified }) => ({
+      name: key.split("/").pop(),
+      path: `/${key}`,
+      cdnUrl: `${baseUrl()}/${encodeKey(key)}`,
+      size,
+      lastModified,
+    }))
+    .filter(({ name }) => allowedExtensions.has(name.split(".").pop()?.toLowerCase() || ""));
 };
 
 const uploadAsset = async (request) => {
