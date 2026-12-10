@@ -7,4 +7,4 @@ Simplicity is a quiet 30-minute Church of England Communion service with Scriptu
 
 It is open to everyone, whether you usually come to the 10:45 service or are looking for a quieter way to worship.
 
-**Christmas update:** Simplicity is taking a break to make space for our Christmas events and will return in January. [Read the update and share your feedback](/news/simplicity-returns-in-january).
+**Christmas update:** Simplicity is taking a break to make space for our Christmas events and will return on Sunday 10 January. [Read the update and share your feedback](/news/simplicity-returns-in-january).
