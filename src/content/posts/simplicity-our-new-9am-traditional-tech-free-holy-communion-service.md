@@ -13,7 +13,7 @@ featuredImage:
   src: /images/uploads/chalice.jpeg
   alt: The communion chalice and plate
 ---
-**Christmas update:** Simplicity is taking a break to make space for our Christmas events and will return in January. [Read the update and share your feedback](/news/simplicity-returns-in-january).
+**Christmas update:** Simplicity is taking a break to make space for our Christmas events and will return on Sunday 10 January. [Read the update and share your feedback](/news/simplicity-returns-in-january).
 
 ## Key info
 
