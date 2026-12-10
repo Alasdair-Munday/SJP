@@ -13,6 +13,8 @@ featuredImage:
   src: /images/uploads/chalice.jpeg
   alt: The communion chalice and plate
 ---
+**Christmas update:** Simplicity is taking a break to make space for our Christmas events and will return in January. [Read the update and share your feedback](/news/simplicity-returns-in-january).
+
 ## Key info
 
 - **What:** A simple, traditional Holy Communion service with Scripture, prayer, silence, a short reflection and Communion
@@ -81,7 +83,7 @@ The trial dates are:
 - **Sunday 13 September**
 - **Sunday 11 October**
 - **Sunday 8 November**
-- **Sunday 13 December**
+- **Sunday 13 December — cancelled for our Christmas events**
 
 The service starts at **9am** and will finish at around **9:30am**, with plenty of time to grab a coffee and a chat p how before our 10:45 service.
 
