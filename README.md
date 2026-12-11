@@ -46,6 +46,11 @@ and sort by latest update or name. Mark images as favourites and use
 **Favourites only** to find them again. Favourites are saved in the current
 browser. Choose the destination folder before uploading new images.
 
+On the live Content Manager, use **Edit tags** beneath an image, enter
+comma-separated labels, and select **Save tags**. Clear the field and save to
+remove its tags. The **Tag** filter shows images with the selected label in the
+current folder. Tags are shared across editors and devices.
+
 ### Public downloads
 
 In the live Content Manager, open **Media → Downloads** to upload a PDF or Word

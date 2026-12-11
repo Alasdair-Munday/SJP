@@ -42,6 +42,23 @@
     });
   };
 
+  const tagsEndpoint = "/.netlify/functions/image-tags";
+  const requestTags = async ({ signal, update } = {}) => {
+    const headers = { Authorization: window.sjpCmsAuthorization() };
+    if (update) headers["Content-Type"] = "application/json";
+    const response = await fetch(tagsEndpoint, {
+      signal,
+      headers,
+      cache: "no-store",
+      method: update ? "PUT" : "GET",
+      body: update ? JSON.stringify(update) : undefined,
+    });
+    const data = await response.json().catch(() => ({}));
+    if (response.status === 409 && Array.isArray(data.tags)) return { conflict: data };
+    if (!response.ok) throw new Error(data.error || "The image tags request failed.");
+    return data;
+  };
+
   const chooseAsset = (asset, handlers) => {
     handlers.handleInsert(asset.path);
     handlers.handleClose();
@@ -77,12 +94,26 @@
               <option value="newest">Recently updated</option>
               <option value="name">Filename A–Z</option>
             </select></label>
+            <label data-tag-filter hidden>Tag <select data-image-tag>
+              <option value="">All tags</option>
+            </select></label>
             <label class="sjp-image-favourite-filter"><input type="checkbox" data-only-favourites> Favourites only</label>
           </div>
           <label class="sjp-media-library__upload">
             <span>Upload to this folder</span>
             <input type="file" accept="image/*" multiple />
           </label>
+          <form class="sjp-image-tag-editor" data-tag-editor hidden>
+            <label><strong data-tag-title></strong>
+              <input type="text" data-tag-input placeholder="Christmas, Church building" autocomplete="off">
+            </label>
+            <small>Separate tags with commas. Clear the field to remove all tags.</small>
+            <div>
+              <button type="submit">Save tags</button>
+              <button type="button" data-tag-cancel>Cancel</button>
+            </div>
+          </form>
+          <p class="sjp-media-library__status" role="status" data-tag-status hidden></p>
           <p class="sjp-media-library__status" role="status" data-status>Loading assets…</p>
           <div class="sjp-media-library__grid" data-grid></div>
           <button class="sjp-image-more" type="button" data-more hidden>Show more images</button>
@@ -116,6 +147,10 @@
       .sjp-image-card a { color: inherit; text-decoration: none; }
       .sjp-image-card [data-favourite], .sjp-image-more { border: 1px solid #87909c; background: #fff; border-radius: 6px; padding: .35rem .65rem; cursor: pointer; }
       .sjp-image-card [aria-pressed="true"] { background: #fff3c2; }
+      .sjp-image-tag-editor { display: grid; gap: .4rem; padding: .85rem; background: #f3f4f6; border-radius: 8px; }
+      .sjp-image-tag-editor label { display: grid; gap: .25rem; }
+      .sjp-image-tag-editor button, .sjp-image-card [data-edit-tags] { border: 1px solid #87909c; background: #fff; border-radius: 6px; padding: .35rem .65rem; cursor: pointer; }
+      .sjp-image-card__tags { margin: 0; font-size: .8rem; overflow-wrap: anywhere; }
       .sjp-image-more { margin-top: 1rem; }
       .sjp-media-library__asset { display: grid; min-width: 0; width: 100%; gap: .5rem; border: 1px solid #e1e4e8; background: #fff; border-radius: 12px; padding: .5rem; cursor: pointer; text-align: left; }
       .sjp-media-library__asset:hover, .sjp-media-library__asset:focus-visible { outline: 3px solid #84c5f4; outline-offset: 1px; }
@@ -136,6 +171,62 @@
     const sort = root.querySelector("[data-image-sort]");
     const onlyFavourites = root.querySelector("[data-only-favourites]");
     const more = root.querySelector("[data-more]");
+    const tagFilter = root.querySelector("[data-image-tag]");
+    const tagFilterLabel = root.querySelector("[data-tag-filter]");
+    const tagEditor = root.querySelector("[data-tag-editor]");
+    const tagTitle = root.querySelector("[data-tag-title]");
+    const tagInput = root.querySelector("[data-tag-input]");
+    const tagStatus = root.querySelector("[data-tag-status]");
+    const tagSave = tagEditor.querySelector('button[type="submit"]');
+    const tagCancel = root.querySelector("[data-tag-cancel]");
+    const tagRequests = new AbortController();
+    const canEditTags = window.location.origin === "https://stjohnspark.org";
+    let tagsByPath;
+    let editingAsset;
+    let savingTags = false;
+
+    const setTagStatus = (message) => {
+      tagStatus.hidden = !message;
+      tagStatus.textContent = message;
+    };
+
+    const closeTagEditor = ({ restoreFocus = true } = {}) => {
+      const path = editingAsset?.path;
+      editingAsset = undefined;
+      tagEditor.hidden = true;
+      if (restoreFocus) {
+        const button = [...grid.querySelectorAll("[data-edit-tags]")].find(
+          (candidate) => candidate.dataset.editTags === path,
+        );
+        (button || tagFilter).focus();
+      }
+    };
+
+    const editTags = (asset) => {
+      if (savingTags || uploading) return;
+      editingAsset = asset;
+      tagTitle.textContent = "Tags for " + asset.name;
+      tagInput.value = (tagsByPath[asset.path] || []).join(", ");
+      tagEditor.hidden = false;
+      setTagStatus("");
+      tagInput.focus();
+      tagInput.scrollIntoView({ block: "nearest" });
+    };
+
+    const renderTagOptions = () => {
+      if (!tagsByPath || !items) return;
+      const selected = tagFilter.value;
+      const labels = new Map();
+      for (const item of items) {
+        for (const label of tagsByPath[item.path] || []) labels.set(label.toLowerCase(), label);
+      }
+      if (selected && !labels.has(selected)) labels.set(selected, tagFilter.selectedOptions[0].textContent);
+      const options = [...labels].sort((a, b) => a[1].localeCompare(b[1], "en"));
+      tagFilter.replaceChildren(new Option("All tags", ""), ...options.map(([key, label]) => new Option(label, key)));
+      tagFilter.value = selected;
+      tagFilterLabel.hidden = false;
+    };
+
     if (!mediaPathPrefixes.includes(initialFolder)) {
       folderSelect.add(new Option(initialFolder, initialFolder));
     }
@@ -158,9 +249,12 @@
       more.hidden = true;
       if (!items) return;
 
+      renderTagOptions();
+      const selectedTag = tagFilter.value;
       const terms = searchTerms(search.value);
       const matches = items
         .filter((item) => (!onlyFavourites.checked || favourites.has(item.path)) &&
+          (!selectedTag || tagsByPath[item.path]?.some((tag) => tag.toLowerCase() === selectedTag)) &&
           terms.every((term) => searchTerms(item.name).some((word) => word.includes(term))))
         .sort(sort.value === "name" ? byName : byRecent);
 
@@ -212,6 +306,21 @@
           if (!stored) setStatus("The browser could only save this favourite for this session.");
         });
         card.append(open, favourite);
+        if (tagsByPath?.[asset.path]?.length) {
+          const labels = document.createElement("p");
+          labels.className = "sjp-image-card__tags";
+          labels.textContent = tagsByPath[asset.path].join(", ");
+          card.append(labels);
+        }
+        if (tagsByPath && canEditTags) {
+          const edit = document.createElement("button");
+          edit.type = "button";
+          edit.dataset.editTags = asset.path;
+          edit.textContent = "Edit tags";
+          edit.setAttribute("aria-label", "Edit tags for " + asset.name);
+          edit.addEventListener("click", () => editTags(asset));
+          card.append(edit);
+        }
         grid.append(card);
       }
 
@@ -228,6 +337,50 @@
     search.addEventListener("input", resetResults);
     sort.addEventListener("change", resetResults);
     onlyFavourites.addEventListener("change", resetResults);
+    tagFilter.addEventListener("change", resetResults);
+    tagCancel.addEventListener("click", () => closeTagEditor());
+    tagEditor.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      if (!editingAsset || savingTags || uploading) return;
+      const path = editingAsset.path;
+      const tags = tagInput.value.split(",").map((tag) => tag.trim()).filter(Boolean);
+      savingTags = tagInput.disabled = tagSave.disabled = tagCancel.disabled = true;
+      folderSelect.disabled = fileInput.disabled = true;
+      setTagStatus("Saving image tags…");
+      try {
+        const result = await requestTags({
+          signal: tagRequests.signal,
+          update: { path, tags, previousTags: tagsByPath[path] || [] },
+        });
+        if (tagRequests.signal.aborted) return;
+        tagsByPath[path] = result.conflict?.tags ?? result.tags;
+        renderAssets();
+        if (result.conflict) {
+          tagInput.value = result.conflict.tags.join(", ");
+          setTagStatus(result.conflict.error);
+        } else {
+          closeTagEditor();
+          setTagStatus("Image tags saved.");
+        }
+      } catch (error) {
+        if (!tagRequests.signal.aborted) setTagStatus(error.message);
+      } finally {
+        savingTags = tagInput.disabled = tagSave.disabled = tagCancel.disabled = false;
+        folderSelect.disabled = fileInput.disabled = uploading;
+        if (editingAsset && !tagEditor.closest("[hidden]")) tagInput.focus();
+      }
+    });
+
+    const loadTags = async () => {
+      try {
+        const data = await requestTags({ signal: tagRequests.signal });
+        if (tagRequests.signal.aborted) return;
+        tagsByPath = data.tagsByPath;
+        renderAssets();
+      } catch (error) {
+        if (!tagRequests.signal.aborted) setTagStatus(error.message);
+      }
+    };
     more.addEventListener("click", () => {
       const firstNewImage = visibleCount;
       visibleCount += pageSize;
@@ -252,7 +405,11 @@
         if (!controller.signal.aborted) setStatus(error.message);
       }
     };
-    folderSelect.addEventListener("change", refresh);
+    folderSelect.addEventListener("change", () => {
+      closeTagEditor({ restoreFocus: false });
+      tagFilter.value = "";
+      refresh();
+    });
 
     root.querySelector("[data-close]").addEventListener("click", handlers.handleClose);
     root.addEventListener("click", (event) => {
@@ -261,7 +418,8 @@
 
     fileInput.addEventListener("change", async () => {
       const files = Array.from(fileInput.files || []);
-      if (!files.length || uploading) return;
+      if (!files.length || uploading || savingTags) return;
+      closeTagEditor({ restoreFocus: false });
 
       uploading = true;
       listing?.abort();
@@ -312,16 +470,22 @@
       downloadsButton.addEventListener("click", () => showDownloads(true));
       if (documentsOnly) showDownloads(true);
     }
-    if (!documentsOnly) refresh();
+    if (!documentsOnly) {
+      refresh();
+      loadTags();
+    }
     root.querySelector("[data-close]").focus();
 
-    return { root, style, trigger, cancelListing: () => listing?.abort() };
+    return { root, style, trigger, cancelRequests: () => {
+      listing?.abort();
+      tagRequests.abort();
+    } };
   };
 
   let dialog;
 
   const hideDialog = () => {
-    dialog?.cancelListing();
+    dialog?.cancelRequests();
     dialog?.root.remove();
     dialog?.style.remove();
     dialog?.trigger?.focus();
