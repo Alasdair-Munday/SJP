@@ -1,17 +1,23 @@
 ---
+title: JINGLE BELL JOLLOF
+summary: Join us after the service from 12–2pm for a church family Christmas
+  celebration, with delicious African food, carol karaoke, fun and games.
+  Everyone is welcome!
+category: event
 campaignTags:
   - christmas
-title: JINGLE BELL JOLLOF
-summary: Come to our Church family Christmas celebration! It will be a good time
-  to celebrate together and to connect with each other. It will be a nice time
-  to eat and enjoy an African delicacy jollof rice
-category: event
 publishDate: 2026-11-17
-eventDate: 2026-12-13
 displayOnNewsletter: true
-socialEnabled: false
-socialConsentConfirmed: false
+eventDate: 2026-12-13
 featuredImage:
   src: /images/uploads/WhatsApp-Image-2026-11-17-at-11.14.43.jpeg
+socialConsentConfirmed: false
+socialEnabled: false
 ---
-After the service we will have a feast of Jollof rice There will be also an opportunity for families' or individual presentations. Please let us know if you would like to do any presentation.
+Jingle Bell Jollof is an opportunity to celebrate the wonderful diversity of our church family and the rich African cultures that are part of our life together at St John's Park.
+
+After our Sunday service, we'll enjoy a feast of African food, including plenty of jollof rice, alongside carol karaoke, fun and games for all ages.
+
+There will also be opportunities for individuals and families to share their talents. If you'd like to perform something, please let us know.
+
+Whether you're a regular at St John's or joining us for the first time, there's a place for you at the table.
