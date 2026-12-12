@@ -3,15 +3,7 @@
   const accepted = ".pdf,.docx";
 
   async function request(url = endpoint, options = {}) {
-    let token;
-    try {
-      token = JSON.parse(localStorage.getItem("decap-cms-user"))?.token ??
-        JSON.parse(localStorage.getItem("netlify-cms-user"))?.token;
-    } catch {
-      throw new Error("Sign out of the Content Manager and sign in again.");
-    }
-    if (!token) throw new Error("Sign in to the Content Manager to manage downloads.");
-    const response = await fetch(url, { ...options, headers: { Authorization: "Bearer " + token } });
+    const response = await fetch(url, { ...options, headers: { Authorization: window.sjpCmsAuthorization() } });
     const data = await response.json().catch(() => ({}));
     if (!response.ok) throw new Error(data.error || "The request failed. Try again.");
     return data;
