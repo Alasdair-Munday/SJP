@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { isEditor, productionOrigin } from "../lib/cms-editor.mjs";
 import { signR2Request } from "../lib/r2.mjs";
 
@@ -31,16 +32,24 @@ async function readIndex() {
     await response.body?.cancel();
     return { tagsByPath: {} };
   }
-  const etag = response.headers.get("etag");
-  if (!response.ok || !/^"[a-f0-9]{32}(?:-\d+)?"$/i.test(etag)) {
+  if (!response.ok) {
     await response.body?.cancel();
+    console.error("R2 image tags index read failed", { status: response.status });
     throw new Error("Could not read the image tags index.");
   }
-  const tagsByPath = await response.json();
+
+  const body = Buffer.from(await response.arrayBuffer());
+  const tagsByPath = JSON.parse(body.toString("utf8"));
   if (!tagsByPath || typeof tagsByPath !== "object" || Array.isArray(tagsByPath)) {
     throw new Error("Invalid image tags index.");
   }
-  return { etag, tagsByPath };
+  const header = response.headers.get("etag")?.replace(/^"|"$/g, "") || "";
+  // The index is stored with a single PUT. If the response has no usable
+  // ETag, use the MD5 of the exact bytes read, still subject to R2's If-Match.
+  const version = /^[a-f0-9]{32}(?:-\d+)?$/i.test(header)
+    ? header
+    : createHash("md5").update(body).digest("hex");
+  return { etag: '"' + version + '"', tagsByPath };
 }
 
 async function saveTags(request) {
@@ -61,7 +70,10 @@ async function saveTags(request) {
 
   const image = await signR2Request({ method: "HEAD", key: path.slice(1) });
   if (image.status === 404) return json({ error: "This image no longer exists." }, 404);
-  if (!image.ok) throw new Error("Could not check the image.");
+  if (!image.ok) {
+    console.error("R2 image existence check failed", { status: image.status });
+    throw new Error("Could not check the image.");
+  }
 
   // Concurrent edits on different images can retry against the latest index.
   for (let attempt = 0; attempt < 4; attempt++) {
@@ -86,7 +98,10 @@ async function saveTags(request) {
     });
     await response.body?.cancel();
     if (response.ok) return json({ tags });
-    if (response.status !== 412) throw new Error("Could not save the image tags index.");
+    if (response.status !== 412) {
+      console.error("R2 image tags index write failed", { status: response.status });
+      throw new Error("Could not save the image tags index.");
+    }
   }
   return json({ error: "Tags are being updated. Try saving again." }, 409);
 }

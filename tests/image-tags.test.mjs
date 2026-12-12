@@ -34,6 +34,7 @@ test("editors can share image tags and simultaneous changes preserve the index",
   let stored;
   let race;
   let writes = 0;
+  let responseEtag = (value) => ({ etag: version(value) });
   globalThis.fetch = async (target, options) => {
     const url = new URL(target);
     if (url.host === "gateway.decapbridge.com") {
@@ -47,7 +48,7 @@ test("editors can share image tags and simultaneous changes preserve the index",
     if (options.method === "GET") {
       return stored === undefined
         ? new Response(null, { status: 404 })
-        : new Response(stored, { headers: { etag: version(stored) } });
+        : new Response(stored, { headers: responseEtag(stored) });
     }
     assert.equal(options.method, "PUT");
     if (race) {
@@ -93,15 +94,25 @@ test("editors can share image tags and simultaneous changes preserve the index",
   assert.equal((await save(first, ["Christmas", "Church building"])).status, 200);
   assert.equal(writes, 1);
 
-  // Another editor adds a tag to a different image between the read and write.
-  race = { [first]: ["Christmas", "Church building"], [second]: ["People"] };
+  // R2 responses may supply the index version without quotes.
+  responseEtag = (value) => ({ etag: version(value).slice(1, -1) });
+  assert.equal((await save(second, ["People"])).status, 200);
+  assert.deepEqual(await (await get()).json(), {
+    tagsByPath: { [first]: ["Christmas", "Church building"], [second]: ["People"] },
+  });
+
+  // Without a usable header, use the exact bytes read to protect the update.
+  responseEtag = () => ({});
+  stored = JSON.stringify(JSON.parse(stored), null, 2);
+  // Another editor changes the other image between the read and write.
+  race = { [first]: ["Christmas", "Church building"], [second]: ["People", "Community"] };
   assert.equal((await save(first, ["Advent"], ["Christmas", "Church building"])).status, 200);
-  assert.deepEqual(await (await get()).json(), { tagsByPath: { [first]: ["Advent"], [second]: ["People"] } });
+  assert.deepEqual(await (await get()).json(), { tagsByPath: { [first]: ["Advent"], [second]: ["People", "Community"] } });
 
   // A stale edit to the same image returns the latest tags for review.
   const conflict = await save(first, [], ["Christmas"]);
   assert.equal(conflict.status, 409);
   assert.deepEqual((await conflict.json()).tags, ["Advent"]);
   assert.equal((await save(first, [], ["Advent"])).status, 200);
-  assert.deepEqual(await (await get()).json(), { tagsByPath: { [second]: ["People"] } });
+  assert.deepEqual(await (await get()).json(), { tagsByPath: { [second]: ["People", "Community"] } });
 });
