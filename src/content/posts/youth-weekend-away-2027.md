@@ -1,16 +1,19 @@
 ---
 title: Youth Weekend Away
-summary: A camping experience with Bible teaching, worship, prayer, games, outdoor activities and time together.
+summary: A camping experience with Bible teaching, worship, prayer, games,
+  outdoor activities and time together.
 category: event
 campaignTags:
   - park-youth
-displayOnNewsletter: false
 publishDate: 2026-11-05
+displayOnNewsletter: false
 eventDate: 2027-07-23
 eventEndDate: 2027-07-25
 timeText: Times to be confirmed
 ctaLabel: Contact us about Park Youth
 ctaHref: /contact#contact-form
+featuredImage:
+  src: /images/uploads/youth-weekend-group-bridge.jpeg
 ---
 
 The Youth Weekend Away will create space for spiritual growth, stronger friendships and personal development away from the usual routine.
