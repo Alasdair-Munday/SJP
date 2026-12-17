@@ -1,7 +1,12 @@
 import { downloadHeaders, downloadPrefix, isDocumentName } from "../lib/downloads.mjs";
 import { signR2Request } from "../lib/r2.mjs";
 
-export const config = { path: "/downloads/:name", method: ["GET", "HEAD"] };
+// Serve bundled PDFs at their existing URLs and use R2 for CMS-only downloads.
+export const config = {
+  path: "/downloads/:name",
+  method: ["GET", "HEAD"],
+  preferStatic: true,
+};
 
 export default async (request, context) => {
   const { name } = context.params;
